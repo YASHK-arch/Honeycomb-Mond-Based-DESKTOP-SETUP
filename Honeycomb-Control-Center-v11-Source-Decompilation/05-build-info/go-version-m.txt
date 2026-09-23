@@ -1,0 +1,9 @@
+/mnt/data/Honeycomb-Control-Center-v11-Debug/Honeycomb.exe: go1.23.2
+	path	command-line-arguments
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-ldflags="-s -w"
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=windows
+	build	GOAMD64=v1

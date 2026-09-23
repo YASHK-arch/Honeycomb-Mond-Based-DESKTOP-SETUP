@@ -1,0 +1,3 @@
+cd "C:\Users\yashk\Documents\Rainmeter\scripts"
+
+powershell -ExecutionPolicy Bypass -File .\Honeycomb-Terminal-Control.ps1 -Action Menu

@@ -1,0 +1,1 @@
+/mnt/data/Honeycomb-Control-Center-v11-Debug/Honeycomb.exe: PE32+ executable for MS Windows 6.01 (console), x86-64, 8 sections

@@ -437,11 +437,52 @@ function Get-SkinName { param([string]$SourcePath)
     $name="{0}_{1}" -f $safe,$hash.Substring(0,10);if($name.Length -gt 120){$name=$name.Substring(0,120)};return $name
 }
 
+function Load-Customizations {
+    $path=Join-Path $StateRoot 'customizations.json'
+    $result=@{}
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){return $result}
+    try {
+        $raw=Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json
+        if($raw -is [System.Collections.IDictionary]){
+            foreach($p in $raw.PSObject.Properties){$result[[string]$p.Name]=$p.Value}
+        } else {
+            foreach($p in $raw.PSObject.Properties){$result[[string]$p.Name]=$p.Value}
+        }
+    } catch { Write-Log "Could not load customizations.json: $($_.Exception.Message)" }
+    return $result
+}
+function Get-CustomizationForSkin {
+    param([string]$SkinName)
+    if($script:Customizations.ContainsKey($SkinName)){return $script:Customizations[$SkinName]}
+    return $null
+}
+function Get-CustomImageName {
+    param([object]$Customization)
+    if($null -eq $Customization){return '#CURRENTPATH#icon.png'}
+    $logo=[string]$Customization.Logo
+    if([string]::IsNullOrWhiteSpace($logo)){return '#CURRENTPATH#icon.png'}
+    if($logo.StartsWith('#@#') -or $logo.StartsWith('#CURRENTPATH#')){return $logo}
+    if([IO.Path]::IsPathRooted($logo)){return $logo}
+    return '#@#CustomIcons\'+$logo.TrimStart('\')
+}
+function Get-CustomImageTint {
+    param([object]$Customization)
+    if($null -eq $Customization){return $null}
+    $color=[string]$Customization.Color
+    if([string]::IsNullOrWhiteSpace($color)){return $null}
+    if($color -match '^#([0-9A-Fa-f]{6})$'){
+        $r=[Convert]::ToInt32($Matches[1].Substring(0,2),16);$g=[Convert]::ToInt32($Matches[1].Substring(2,2),16);$b=[Convert]::ToInt32($Matches[1].Substring(4,2),16)
+        return "$r,$g,$b,255"
+    }
+    if($color -match '^\s*\d+\s*,\s*\d+\s*,\s*\d+(\s*,\s*\d+)?\s*$'){return $color}
+    return $null
+}
 function Write-Tile {
     param([object]$Item,[string]$SkinName,[int]$X,[int]$Y)
     if(-not(Test-Path -LiteralPath $ResourcesImage -PathType Leaf)){throw "Honeycomb background not found: '$ResourcesImage'"}
     $folder=Join-Path $GeneratedRoot $SkinName;Ensure-Directory $folder
     $sourceEsc=Escape-Ini $Item.Path;$iniPath=Join-Path $folder ($SkinName+'.ini');$iconPath=Join-Path $folder 'icon.png';$clickAction=if($Item.IsVirtual){'["explorer.exe" "'+$sourceEsc+'"]'}else{'["'+$sourceEsc+'"]'}
+    $customization=Get-CustomizationForSkin $SkinName;$customImage=Get-CustomImageName $customization;$customTint=Get-CustomImageTint $customization;$tintLine=if($customTint){"ImageTint=$customTint"}else{""}
     # Only deactivate an already-existing skin. New tiles do not need a separate
     # deactivate command, which avoids one Rainmeter process launch per new item.
     $iniPath=Join-Path $folder ($SkinName+'.ini')
@@ -470,6 +511,7 @@ SourcePath=$sourceEsc
 [MeterHex]
 Meter=Image
 ImageName=#@#Images\cpubackground.png
+$tintLine
 W=$TileSize
 H=$TileSize
 X=0
@@ -477,7 +519,7 @@ Y=0
 
 [MeterIcon]
 Meter=Image
-ImageName=#CURRENTPATH#icon.png
+ImageName=$customImage
 W=40
 H=40
 X=25
@@ -521,6 +563,7 @@ function Release-Mutex {try{if($script:Mutex){$script:Mutex.ReleaseMutex();$scri
 
 
 $script:Previous=@{}
+$script:Customizations=Load-Customizations
 $script:Positions=Load-State $PositionsFile 'saved coordinates'
 $script:ItemSkinMap=Load-State $ItemsFile 'Desktop item mappings'
 $script:PreviousSnapshot=Load-State $SnapshotFile 'last Desktop snapshot'
@@ -529,6 +572,7 @@ if($recoveredMappings){Save-State $script:ItemSkinMap $ItemsFile 'recovered Desk
 
 function Sync-Desktop {
     param([switch]$Initial)
+    $script:Customizations=Load-Customizations
     $items=@(Get-DesktopItems)
     $current=@{};foreach($i in $items){$current[(Get-Key $i.Path)]=$i}
     $working=Get-WorkingArea
@@ -587,6 +631,7 @@ function Sync-Desktop {
     }
     if($snapshotChanged){Save-State $newSnapshot $SnapshotFile 'Desktop snapshot';$script:PreviousSnapshot=$newSnapshot}
     Write-Log "Sync complete. items=$total rendered=$rendered"
+    Write-Host "[Honeycomb ON] Sync complete. Total desktop items: $total | Items rendered: $rendered" -ForegroundColor Cyan
 }
 
 # Prevent the old one-controller system from fighting these two mode scripts.

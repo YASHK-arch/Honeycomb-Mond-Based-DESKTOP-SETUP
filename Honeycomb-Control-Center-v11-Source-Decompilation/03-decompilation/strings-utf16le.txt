@@ -1,0 +1,10 @@
+ntdll.dll
+winmm.dll
+powrprof.dll
+bcryptprimitives.dll
+ 0@P`p
+*058@
+ !"#$%&'()*+,-./0123456789:;<=>?@abcdefghijklmnopqrstuvwxyz[\]^_`ABCDEFGHIJ
+LMNOPQR
+TUVWXYZ{|}~
+KkSsk
